@@ -6,27 +6,48 @@ import Foundation
 /// まだ手を付けていない worktree と、数えるのをやめたリポジトリの worktree が
 /// 同じ「変更なし」に見え、片付けてよい場所として並んでしまう。
 ///
-/// 数えていない理由まで分けているのは、**出す言葉が変わるから**。
-/// git が答えなかったのは事故で、設定で数えなかったのは本人が決めたこと。
+/// 数えていない理由まで分けているのは、**出す印が変わるから**。
+/// 待っていれば数字になるのか、設定を戻すまで出ないのかで、読む人のすることが違う。
 /// 同じ見た目にすると、自分で切ったことを不具合として読むことになる。
 public enum DiffTracking: String, Encodable {
     /// 数えた。`diff` の値はそのまま信じてよい
     case counted
-    /// git が答えなかった。読めない worktree や壊れた index
+    /// git が答えなかった。読めない worktree や壊れた index、作業ツリーの無い場所
     case unavailable
-    /// 設定で数えなかった (`GitScanSettings`)
+    /// 数える設定だが、この回は歩かなかった。作業中か、走査の重いリポジトリ
+    /// (`GitScanPolicy`)。次の回には数字が出る
+    case deferred
+    /// 数えない設定 (`GitScanSettings` の mode = never)
     case optedOut = "opted-out"
 
     /// `diff` の値に意味があるか
     public var isKnown: Bool { self == .counted }
 
-    /// 数字を出してよいか。
+    /// 数字の代わりに出す印と、その説明の鍵。数え切れた回は nil。
     ///
-    /// **「出すか出さないか」を表示側それぞれに判断させない。** CLI の表と
-    /// サイドバーの2か所で `== .optedOut` と書くと、状態が1つ増えたときに
-    /// 両方を直すことになり、直し忘れたほうは黙って空欄を出す
-    /// (何も無いのか、数えていないのか、読む人には見分けが付かない)
-    public var showsCounts: Bool { self != .optedOut }
+    /// **「何を出すか」を表示側それぞれに判断させない。** CLI の表とサイドバーの
+    /// 2か所で場合分けを書くと、状態が1つ増えたときに両方を直すことになり、
+    /// 直し忘れたほうは黙って空欄を出す (何も無いのか、数えていないのか、
+    /// 読む人には見分けが付かない)。
+    ///
+    /// 印そのものをここに書いているのは、訳す相手がいないから
+    /// (`-` は日本語でも英語でも `-`)。記号は `TaskStatus.marks` と同じ扱いで、
+    /// 言葉のほうは鍵だけ持って Localizable.strings から引く
+    public var placeholder: (mark: String, helpKey: String)? {
+        switch self {
+        case .counted:
+            return nil
+        // 待てば数字になるものは同じ印にする。**「今は出せない」と「もう出さない」
+        // だけを分ける** — なぜ出せないのかは説明のほうで言えばよく、
+        // 行に並ぶ印としては、待って直るのかどうかが分かれば足りる
+        case .unavailable:
+            return ("...", "app.diff.unavailable.help")
+        case .deferred:
+            return ("...", "app.diff.deferred.help")
+        case .optedOut:
+            return ("-", "app.diff.opted_out.help")
+        }
+    }
 }
 
 /// リポジトリ1つで working tree を歩くのにかかった時間。

@@ -181,9 +181,12 @@ being asked, so it is worth being able to decline; `proctor ls` and
 
 A slow repository is worked out by measurement rather than by guessing at its
 size, so the first pass still pays for one walk — and it is measured again every
-half hour in case it got faster. Where counting is off the row says `off` rather
-than showing nothing, because an empty column already means "counted, and nothing
-changed".
+half hour in case it got faster.
+
+Where counting is off the row says `-`. Where it is on but there was no number
+this time — an agent is working, or the repository is a slow one — it says `...`.
+Neither is left blank, because an empty column already means "counted, and
+nothing changed".
 
 One consequence worth knowing: in the sidebar, a worktree nobody has looked inside
 is never offered as safe to remove — proctor will not call a directory disposable

@@ -76,8 +76,11 @@ public final class GitScanPolicy {
     ///   - body: 実際に git を呼ぶところ。答えが得られなければ nil
     public func count(repo: String, agentRunning: Bool,
                       _ body: () -> DiffCounts?) -> (diff: DiffCounts, tracking: DiffTracking) {
+        // **「もう数えない」と「今は数えない」を分ける。** 出す印が違うので、
+        // 判断のここでしか分けられない (行に出す側からは設定が見えない)
+        guard settings.mode != .never else { return (DiffCounts(), .optedOut) }
         guard allows(repo: repo, agentRunning: agentRunning) else {
-            return (DiffCounts(), .optedOut)
+            return (DiffCounts(), .deferred)
         }
         guard needsMeasurement(repo) else {
             guard let counted = body() else { return (DiffCounts(), .unavailable) }
@@ -95,12 +98,12 @@ public final class GitScanPolicy {
         return (counted, .counted)
     }
 
-    /// 数えてよいか。
+    /// この回に数えてよいか。**`mode = never` はここで見ない** — 呼ぶ側が先に
+    /// 落としている。ここに残るのは「数える設定だが、今は歩かない」だけ
     private func allows(repo: String, agentRunning: Bool) -> Bool {
         switch settings.mode {
-        case .never: return false
         case .notWhileRunning where agentRunning: return false
-        case .notWhileRunning, .always: break
+        case .notWhileRunning, .always, .never: break
         }
         return !(settings.skipHugeRepos && isHuge(repo))
     }
@@ -137,7 +140,7 @@ public final class GitScanPolicy {
     ///
     /// 同じリポジトリの worktree は同じ扱いにしたい。1件目を数えたところで
     /// 重いと分かって2件目から数えるのをやめると、隣り合う行の片方だけに
-    /// 数字が出て、もう片方には「無効」と出る。測った値が効くのは次の回から。
+    /// 数字が出て、もう片方には「...」と出る。測った値が効くのは次の回から。
     ///
     /// 測ったことが無い場所は重くない扱いにする。**知らないものを重いと
     /// 決めつけない** — そうすると、一度も数えないまま永久に数えなくなる

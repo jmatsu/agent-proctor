@@ -185,9 +185,10 @@
 /* 測った重さを書けなかったとき。%@ はその場所 (諦めてよいので表には出ない) */
 "error.scan_cost.write_failed" = "Cannot write the measured scan cost: %@";
 
-/* サイドバーの行。CLI の DIFF 列と同じことを言う */
-"app.diff.opted_out" = "off";
+/* サイドバーの行に数字の代わりに出る印の説明 (印そのものは DiffTracking が持つ) */
 "app.diff.opted_out.help" = "Uncommitted changes are not being counted here. Settings → Change tracking.";
+"app.diff.deferred.help" = "No count this time — an agent is working here, or the repository is slow to scan. Settings → Change tracking.";
+"app.diff.unavailable.help" = "git did not answer here, so there is no count to show.";
 
 /* 差分を数えるかどうかの節 */
 "app.settings.tracking_section" = "Change tracking";
@@ -197,4 +198,4 @@
 "app.settings.tracking.mode.never" = "Never";
 "app.settings.tracking.skip_huge" = "Skip repositories that are slow to scan";
 "app.settings.tracking.threshold" = "Call it slow above";
-"app.settings.tracking_footer" = "The +/-/? counts come from git walking the whole working tree, which is what costs time in a large repository. This applies to the sidebar only — it counts every ten seconds without being asked, while “proctor ls” runs once because you typed it, so the CLI always counts.\n“Not while working” keeps the counts for sessions that have stopped for you, and drops them only while the agent is running — which is when the files move most.\n“Skip repositories that are slow to scan” measures how long the walk actually takes and leaves out the ones over the limit; a slow repository is measured again every half hour in case it got faster. Worktrees in a repository the sidebar is not counting are never offered as safe to remove, because nothing has looked inside them.";
+"app.settings.tracking_footer" = "The sidebar only; the proctor commands always count.";

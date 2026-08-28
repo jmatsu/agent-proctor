@@ -512,9 +512,9 @@ private struct WorktreeRow: View {
                     // **数えていないことを空欄で表さない。** ここが空なのは
                     // 「数えて、変更が無かった」の意味で埋まっているので、
                     // 混ぜると、切ってあることが行から分からなくなる
-                    if !worktree.diffTracking.showsCounts {
-                        Text(Localized.text("app.diff.opted_out"))
-                            .help(Localized.text("app.diff.opted_out.help"))
+                    if let placeholder = worktree.diffTracking.placeholder {
+                        Text(placeholder.mark)
+                            .help(Localized.text(placeholder.helpKey))
                     } else if !worktree.diff.isEmpty {
                         if worktree.diff.added > 0 {
                             Text("+\(worktree.diff.added)").foregroundStyle(Palette.added)
@@ -828,13 +828,13 @@ private struct TaskRow: View {
     @ViewBuilder
     private var diffView: some View {
         HStack(spacing: 4) {
-            // 数えていないなら、そう出す (worktree の行と同じ扱い)。
+            // 数字が無いなら、そう出す (worktree の行と同じ扱い)。
             // 色は付けない — 足した・消したの数字と並ぶので、
             // 色があるとそれ自体が数のように見える
-            if !task.diffTracking.showsCounts {
-                Text(Localized.text("app.diff.opted_out"))
+            if let placeholder = task.diffTracking.placeholder {
+                Text(placeholder.mark)
                     .foregroundStyle(Palette.dim)
-                    .help(Localized.text("app.diff.opted_out.help"))
+                    .help(Localized.text(placeholder.helpKey))
             }
             if task.diff.added > 0 {
                 DiffBadge(prefix: "+", count: task.diff.added, color: Palette.added)
