@@ -20,6 +20,10 @@ public enum Paths {
     /// 人が決めた設定。**台帳とは別のファイル**にしてある (理由は SettingsStore)
     public static var settingsFile: URL { stateDir.appendingPathComponent("settings.json") }
 
+    /// 測った「差分を数える仕事の重さ」。これも台帳とは別
+    /// (台帳の更新時刻が数え直しの合図になっているため。理由は ScanCostStore)
+    public static var scanCostFile: URL { stateDir.appendingPathComponent("scan-cost.json") }
+
     public static var lockFile: URL { stateDir.appendingPathComponent("state.lock") }
     public static var logsDir: URL { stateDir.appendingPathComponent("logs") }
 

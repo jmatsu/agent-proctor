@@ -176,8 +176,16 @@ final class TaskStore: ObservableObject {
             visited.insert(repo, at: 0)
             if visited.count > 10 { visited.removeLast(visited.count - 10) }
         }
-        // 場所が変わった瞬間に見たいので、次の周期を待たずに数え直す。
-        // 覚えている顔ぶれも捨てて、必ず数え直す側に倒す
+        // 場所が変わった瞬間に見たいので、次の周期を待たずに数え直す
+        invalidateCounts()
+    }
+
+    /// 数えた覚えを捨てて、次の周期を待たずに数え直す。
+    ///
+    /// **「何を忘れれば数え直しになるか」をここに1つだけ置く。** 覚え書きが
+    /// 増えたときに足す場所が散っていると、足し忘れても誰も落ちず、
+    /// 古い数字が残るだけなので気づけない
+    private func invalidateCounts() {
         lastWorktreeCount = .distantPast
         countedPlaces = []
         if collecting { recount() }
@@ -215,11 +223,7 @@ final class TaskStore: ObservableObject {
     /// 台帳は動いていないので、いつもの合図 (更新時刻) では気づけない。
     /// **worktree のほうの間隔も捨てる** — あちらは60秒に1回なので、
     /// 待たせると、切ったのに数字が残ったままの時間ができる
-    func trackingChanged() {
-        lastWorktreeCount = .distantPast
-        countedPlaces = []
-        if collecting { recount() }
-    }
+    func trackingChanged() { invalidateCounts() }
 
     /// 台帳が外から変わったかもしれないときに呼ぶ (自分で書き換えた直後など)。
     func refreshNow() {
@@ -372,18 +376,24 @@ final class TaskStore: ObservableObject {
             // 「誰もいない」に見えてしまう (片付けてよい場所として並ぶ)。
             // とはいえ絞らない回はその分だけ git が増えるので、
             // 突き合わせが要らない回は今までどおり絞ってから数える
-            let everything = CollectTasks.run(allRepos: true, itermOnly: !countWorktrees,
-                                              withOrigin: true)
-            // 読み切れなかった回は、そのまま映さずに前の値を残す。
-            // git が一度答えなかっただけで行が消えると、何が起きたのか分からない
-            let outcome: (worktrees: [CollectedRepoWorktrees]?, incomplete: Bool) = {
-                guard countWorktrees else { return (nil, false) }
+            // **差分を数えてよいかの判断は、この周期で1つだけ作って両方に配る。**
+            // 別々に作ると設定も測った重さも二度読みになり、しかも前半で測った値が
+            // 後半に伝わらない (同じリポジトリを、同じ周期の中で測り直すことになる)
+            let (everything, outcome) = GitScanPolicy.scoped {
+                policy -> ([CollectedTask], (worktrees: [CollectedRepoWorktrees]?,
+                                             incomplete: Bool)) in
+                let everything = CollectTasks.run(allRepos: true, itermOnly: !countWorktrees,
+                                                  withOrigin: true, policy: policy)
+                // 読み切れなかった回は、そのまま映さずに前の値を残す。
+                // git が一度答えなかっただけで行が消えると、何が起きたのか分からない
+                guard countWorktrees else { return (everything, (nil, false)) }
                 let counted = CollectWorktrees.runDetailed(allRepos: true, withOrigin: true,
-                                                           tasks: everything, also: here)
-                guard !counted.incomplete else { return (nil, true) }
-                return (TaskStore.visible(counted.groups,
-                                          openTabs: openTabs, sessions: everything), false)
-            }()
+                                                           tasks: everything, also: here,
+                                                           policy: policy)
+                guard !counted.incomplete else { return (everything, (nil, true)) }
+                return (everything, (TaskStore.visible(counted.groups, openTabs: openTabs,
+                                                       sessions: everything), false))
+            }
             let collected = everything.filter(\.isItermManaged)
             await MainActor.run {
                 self.recounting = false

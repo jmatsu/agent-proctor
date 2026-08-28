@@ -240,6 +240,7 @@ CLI 側、SwiftUI の色はアプリ側がそれぞれ持ちます。Kit が知�
 | --- | --- |
 | `~/.local/state/proctor/state.json` | 台帳。全リポジトリで1つ。初回に作られます |
 | `~/.local/state/proctor/settings.json` | 設定画面で選んだもののうち、CLI も従う分。消して構いません（すべて既定に戻ります） |
+| `~/.local/state/proctor/scan-cost.json` | リポジトリごとに測った、変更を数える仕事の重さ。消して構いません（また測ります） |
 | `~/.local/state/proctor/avatars/` | 組織のアイコン。消して構いません（また取りに行きます） |
 
 なぜそう決めたかは、それが効く場所のコメントに置いてあります。ここにも写すと古びるので、

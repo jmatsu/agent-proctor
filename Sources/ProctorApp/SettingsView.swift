@@ -53,14 +53,6 @@ struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 重いと見なす境目のつまみが動く範囲。
-    /// 設定は秒 (Double) で持っているので、つまみが使う CGFloat に橋渡しする
-    private static let thresholdRange: ClosedRange<CGFloat> = {
-        let low = CGFloat(GitScanSettings.thresholdRange.lowerBound)
-        let high = CGFloat(GitScanSettings.thresholdRange.upperBound)
-        return low...high
-    }()
-
     private var form: some View {
         Form {
             Section {
@@ -68,7 +60,6 @@ struct SettingsView: View {
                        value: $appearance.fontSize,
                        range: Appearance.sizeRange,
                        step: Appearance.sizeStep,
-                       unit: "pt",
                        isDefault: appearance.fontSize == Appearance.defaultSize,
                        reset: appearance.resetFontSize)
 
@@ -76,7 +67,6 @@ struct SettingsView: View {
                        value: $appearance.sidebarWidth,
                        range: Appearance.widthRange,
                        step: Appearance.widthStep,
-                       unit: "pt",
                        isDefault: appearance.sidebarWidth == Appearance.defaultWidth,
                        reset: appearance.resetWidth)
 
@@ -87,7 +77,7 @@ struct SettingsView: View {
                        ),
                        range: 20...100,
                        step: 1,
-                       unit: "%",
+                       format: { "\(Int($0))%" },
                        isDefault: abs(appearance.opacity - Appearance.defaultOpacity) < 0.005,
                        reset: appearance.resetOpacity)
 
@@ -174,7 +164,7 @@ struct SettingsView: View {
                            get: { CGFloat(tracking.hugeThresholdSeconds) },
                            set: { tracking.hugeThresholdSeconds = Double($0) }
                        ),
-                       range: SettingsView.thresholdRange,
+                       range: SettingsView.asCGFloat(GitScanSettings.thresholdRange),
                        step: CGFloat(GitScanSettings.thresholdStep),
                        // 秒は 1.5 のような値を取るので、桁を落とさずに出す
                        format: { String(format: "%.1fs", Double($0)) },
@@ -394,12 +384,21 @@ struct SettingsView: View {
         }
     }
 
+    /// 秒 (Double) で持っている範囲を、つまみが使う CGFloat に直す。
+    /// Kit は表示の型を知らないので、変換はこちら側でする
+    private static func asCGFloat(_ range: ClosedRange<Double>) -> ClosedRange<CGFloat> {
+        CGFloat(range.lowerBound)...CGFloat(range.upperBound)
+    }
+
     /// つまみ・現在値・戻すボタンの1行。項目が増えても形が揃うようにまとめる
+    ///
+    /// - Parameter format: 現在値の出し方。既定は "16pt" のような整数と単位。
+    ///   **単位と書式を別々の引数にしない** — 両方渡せると、どちらが勝つのかが
+    ///   呼ぶ側から読めなくなる
     @ViewBuilder
     private func slider(title: String, value: Binding<CGFloat>,
                         range: ClosedRange<CGFloat>, step: CGFloat,
-                        unit: String = "pt",
-                        format: ((CGFloat) -> String)? = nil,
+                        format: @escaping (CGFloat) -> String = { "\(Int($0))pt" },
                         isDefault: Bool, reset: @escaping () -> Void) -> some View {
         LabeledContent(title) {
             HStack(spacing: 12) {
@@ -411,7 +410,7 @@ struct SettingsView: View {
                     get: { value.wrappedValue },
                     set: { value.wrappedValue = (($0 / step).rounded() * step) }
                 ), in: range)
-                Text(format?(value.wrappedValue) ?? "\(Int(value.wrappedValue))\(unit)")
+                Text(format(value.wrappedValue))
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.secondary)
                     // 数字の桁で幅が動くと、つまみまで揺れて掴みにくい

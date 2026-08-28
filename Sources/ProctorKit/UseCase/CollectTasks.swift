@@ -19,9 +19,20 @@ public enum CollectTasks {
     ///     答えはプロセスの中に覚えるので、生き続けるアプリでは最初の1回で済むが、
     ///     **一回きりで終わる CLI では毎回が「最初の1回」**になる。
     ///     `proctor ls` の表は持ち主を出さないので、既定では引かない
+    ///   - policy: 差分を数えてよいかの判断。**数え上げ1回につき1つ**を配る。
+    ///     渡さなければここで用意する (CLI のように一度きりの呼び出し向け)。
+    ///     worktree の一覧と続けて数えるときは、同じものを渡せば設定も測定も
+    ///     1回で済む
     public static func run(repo: String? = nil, allRepos: Bool = false,
                            itermOnly: Bool = false,
-                           withOrigin: Bool = false) -> [CollectedTask] {
+                           withOrigin: Bool = false,
+                           policy: GitScanPolicy? = nil) -> [CollectedTask] {
+        guard let policy else {
+            return GitScanPolicy.scoped {
+                run(repo: repo, allRepos: allRepos, itermOnly: itermOnly,
+                    withOrigin: withOrigin, policy: $0)
+            }
+        }
         var records = LedgerStore.tasks()
         if !allRepos, let repo {
             records = records.filter { $0.repo == repo }
@@ -31,10 +42,7 @@ public enum CollectTasks {
         }
 
         let now = Int(Date().timeIntervalSince1970)
-        // 数えてよいかの判断は1回ぶんで揃える。**行ごとに設定を読み直さない** —
-        // 数え上げの途中で設定が変われば、上下の行で違う扱いになる
-        let policy = GitScanPolicy.load(now: now)
-        let collected = ordered(records).map { record in
+        return ordered(records).map { record in
             let exists = FileManager.default.fileExists(atPath: record.worktree)
             let counted = exists
                 ? diff(for: record, policy: policy)
@@ -54,8 +62,6 @@ public enum CollectTasks {
                 idleSeconds: max(0, now - record.updatedAt),
                 now: now)
         }
-        policy.flush()
-        return collected
     }
 
     /// 台帳から来る値だけを差し替える。**git を起動しない**。
@@ -123,11 +129,11 @@ public enum CollectTasks {
     /// 「何もしていない」ように見えてしまう。
     ///
     /// 数えるかどうかは `policy` が決める (大きなリポジトリでは、この2回の
-    /// git が木をまるごと歩く)。渡さなければ設定を読んで自分で組み立てる
-    public static func diff(for record: TaskRecord, policy: GitScanPolicy? = nil)
+    /// git が木をまるごと歩く)。**1件ごとに用意させない** — 測った値の行き先を
+    /// 持たない使い捨ての判断になり、測ったそばから捨てることになる
+    public static func diff(for record: TaskRecord, policy: GitScanPolicy)
         -> (diff: DiffCounts, tracking: DiffTracking) {
-        let policy = policy ?? GitScanPolicy.load()
-        return policy.count(repo: record.repo,
+        policy.count(repo: record.repo,
                             agentRunning: record.status == TaskStatus.running) {
             // **片方が聞けただけなら、それを出す。ここは行に添える数字**で、
             // 消してよいかの判断には使わない (それは CollectWorktrees の仕事で、

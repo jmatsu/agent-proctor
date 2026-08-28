@@ -16,12 +16,13 @@ import Foundation
 /// 数えるためにもう一度木を歩くことになり、避けたかった仕事をそのまま払う。
 /// 実際にかかった時間なら、数えたついでに分かる。
 ///
-/// 一覧を数え上げる1回につき1つ作り、終わったら `flush()` で測った値を台帳へ返す。
+/// 作るのは `scoped(_:)` から。一覧を数え上げる1回につき1つ持ち回り、
+/// 終わりに測った値を書き戻すところまでが1組になっている。
 public final class GitScanPolicy {
-    public let settings: GitScanSettings
+    private let settings: GitScanSettings
     /// 前回までに測った値。**この回の判断はここだけを見る** (理由は `isHuge`)
     private let costs: [String: RepoScanCost]
-    /// この回に測った値。flush() で台帳へ書き戻す
+    /// この回に測った値。`flush()` で書き戻す
     private var measured: [String: RepoScanCost] = [:]
     private let now: Int
 
@@ -33,40 +34,40 @@ public final class GitScanPolicy {
     /// 遅かっただけの1回を根拠に、二度と数えなくなってしまう
     public static let costTTL = 1800
 
-    public init(settings: GitScanSettings, costs: [String: RepoScanCost],
-                now: Int = Int(Date().timeIntervalSince1970)) {
+    init(settings: GitScanSettings, costs: [String: RepoScanCost],
+         now: Int = Int(Date().timeIntervalSince1970)) {
         self.settings = settings
         self.costs = costs
         self.now = now
     }
 
-    /// 設定と前回の測定を読んで組み立てる
-    public static func load(now: Int = Int(Date().timeIntervalSince1970)) -> GitScanPolicy {
-        GitScanPolicy(settings: SettingsStore.gitScan(),
-                      costs: LedgerStore.repoScanCost(), now: now)
-    }
-
-    /// 数えてよいか。
+    /// 数え上げ1回ぶんの間だけ使う。終わりに測った値を書き戻す。
     ///
-    /// - Parameters:
-    ///   - repo: リポジトリ本体 (メイン worktree) のパス。重さはリポジトリ単位で覚える
-    ///   - agentRunning: そこでエージェントが動いているか
-    public func allows(repo: String, agentRunning: Bool) -> Bool {
-        switch settings.mode {
-        case .never: return false
-        case .notWhileRunning where agentRunning: return false
-        case .notWhileRunning, .always: break
-        }
-        return !(settings.skipHugeRepos && isHuge(repo))
+    /// **これを唯一の入口にする。** 作るだけ作って書き戻さない経路があると、
+    /// 測ったのに誰も覚えていない — 重いリポジトリがいつまでも重いと分からない。
+    /// 途中で投げても書き戻るよう `defer` で囲ってある
+    public static func scoped<T>(now: Int = Int(Date().timeIntervalSince1970),
+                                 _ body: (GitScanPolicy) throws -> T) rethrows -> T {
+        let policy = GitScanPolicy(settings: SettingsStore.gitScan(),
+                                   costs: ScanCostStore.read(), now: now)
+        defer { policy.flush() }
+        return try body(policy)
     }
 
     /// 数えて、かかった時間を測る。数えなかったときは理由を添えて返す。
     ///
-    /// - Parameter body: 実際に git を呼ぶところ。答えが得られなければ nil
+    /// - Parameters:
+    ///   - repo: リポジトリ本体 (メイン worktree) のパス。重さはリポジトリ単位で覚える
+    ///   - agentRunning: そこでエージェントが動いているか
+    ///   - body: 実際に git を呼ぶところ。答えが得られなければ nil
     public func count(repo: String, agentRunning: Bool,
                       _ body: () -> DiffCounts?) -> (diff: DiffCounts, tracking: DiffTracking) {
         guard allows(repo: repo, agentRunning: agentRunning) else {
             return (DiffCounts(), .optedOut)
+        }
+        guard needsMeasurement(repo) else {
+            guard let counted = body() else { return (DiffCounts(), .unavailable) }
+            return (counted, .counted)
         }
         let started = DispatchTime.now().uptimeNanoseconds
         let counted = body()
@@ -80,25 +81,42 @@ public final class GitScanPolicy {
         return (counted, .counted)
     }
 
-    /// この回に測った値を台帳へ返す。数え上げが終わったところで1回だけ呼ぶ。
+    /// 数えてよいか。
+    private func allows(repo: String, agentRunning: Bool) -> Bool {
+        switch settings.mode {
+        case .never: return false
+        case .notWhileRunning where agentRunning: return false
+        case .notWhileRunning, .always: break
+        }
+        return !(settings.skipHugeRepos && isHuge(repo))
+    }
+
+    /// 時間を測る必要があるか。
     ///
-    /// **書くのは、覚えている値が無いか古びたときだけ。** 軽いリポジトリは
-    /// 数え直すたびに測れてしまうので、素直に書くと10秒ごとに台帳が動き、
-    /// その更新時刻を合図にしているサイドバーが、そのたびに数え直しに入る
-    public func flush() {
-        let due = measured.filter { repo, _ in
-            guard let known = costs[repo] else { return true }
-            return now - known.measuredAt >= GitScanPolicy.costTTL
-        }
-        guard !due.isEmpty else { return }
-        try? LedgerStore.withLock { ledger in
-            for (repo, cost) in due { ledger.repoScanCost[repo] = cost }
-            // 消えたリポジトリの測定は連れて行かない。覚えておく相手が
-            // 増える一方になるのを、書くついでにここで止める
-            ledger.repoScanCost = ledger.repoScanCost.filter { repo, _ in
-                FileManager.default.fileExists(atPath: repo)
-            }
-        }
+    /// **覚えている値がまだ新しければ測らない。** 測ること自体は安いが、
+    /// 測れば書き戻す先が要る。軽いリポジトリを10秒ごとに測り直しても
+    /// 答えは変わらないので、書き戻しだけが積み上がる。
+    /// 重さを使わない設定 (skipHugeRepos が切ってある) なら、そもそも要らない
+    private func needsMeasurement(_ repo: String) -> Bool {
+        guard settings.skipHugeRepos else { return false }
+        // この回に測ると決めた相手は最後まで測る。worktree ごとに中身の量が違うので、
+        // 1件目だけを見て決めると、たまたま軽い作業場に当たった回で重さを見誤る
+        if measured[repo] != nil { return true }
+        guard let known = costs[repo] else { return true }
+        return now - known.measuredAt >= GitScanPolicy.costTTL
+    }
+
+    /// 測った値を書き戻す。`scoped` が終わりに呼ぶ。
+    ///
+    /// 消えたリポジトリの測定は連れて行かない。覚えておく相手が増える一方に
+    /// なるのを、書くついでにここで止める
+    private func flush() {
+        guard !measured.isEmpty else { return }
+        var costs = self.costs
+        for (repo, cost) in measured { costs[repo] = cost }
+        ScanCostStore.write(costs.filter { repo, _ in
+            FileManager.default.fileExists(atPath: repo)
+        })
     }
 
     /// 重いか。**この回に測った値は見ない。**

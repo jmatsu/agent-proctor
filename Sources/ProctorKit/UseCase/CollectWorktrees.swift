@@ -20,14 +20,17 @@ public enum CollectWorktrees {
     ///   - also: 台帳が覚えていなくても見に行くリポジトリ。
     ///     いま人が見ている場所を混ぜるために使う。台帳には書かないので、
     ///     ちょっと覗いただけのリポジトリが記憶の枠を食うことはない
+    ///   - policy: 差分を数えてよいかの判断。`tasks` と同じ考え方で、
+    ///     既に用意してあるなら渡す (設定の読み直しと測定が1回で済む)
     public static func run(repo: String? = nil, allRepos: Bool = false,
                            withOrigin: Bool = false,
                            tasks: [CollectedTask]? = nil,
                            also: [String] = [],
-                           now: Int = Int(Date().timeIntervalSince1970))
+                           now: Int = Int(Date().timeIntervalSince1970),
+                           policy: GitScanPolicy? = nil)
         -> [CollectedRepoWorktrees] {
         runDetailed(repo: repo, allRepos: allRepos, withOrigin: withOrigin,
-                    tasks: tasks, also: also, now: now).groups
+                    tasks: tasks, also: also, now: now, policy: policy).groups
     }
 
     /// 数え上げた結果と、**読み切れたかどうか**。
@@ -40,9 +43,16 @@ public enum CollectWorktrees {
                                    withOrigin: Bool = false,
                                    tasks: [CollectedTask]? = nil,
                                    also: [String] = [],
-                                   now: Int = Int(Date().timeIntervalSince1970))
+                                   now: Int = Int(Date().timeIntervalSince1970),
+                                   policy: GitScanPolicy? = nil)
         -> (groups: [CollectedRepoWorktrees], incomplete: Bool) {
-        let sessions = tasks ?? CollectTasks.run(allRepos: true)
+        guard let policy else {
+            return GitScanPolicy.scoped(now: now) {
+                runDetailed(repo: repo, allRepos: allRepos, withOrigin: withOrigin,
+                            tasks: tasks, also: also, now: now, policy: $0)
+            }
+        }
+        let sessions = tasks ?? CollectTasks.run(allRepos: true, policy: policy)
 
         // 覚えているリポジトリと、いま動いているセッションのリポジトリを合わせる。
         // 台帳を覚えるより前から居座っているセッションがあっても取りこぼさない
@@ -69,10 +79,6 @@ public enum CollectWorktrees {
             let (a, b) = (lastSeen[$0] ?? 0, lastSeen[$1] ?? 0)
             return a != b ? a > b : $0 < $1
         }
-
-        // 設定は1回ぶんで揃える (理由は CollectTasks.run と同じ)
-        let policy = GitScanPolicy.load(now: now)
-        defer { policy.flush() }
 
         var groups: [CollectedRepoWorktrees] = []
         var incomplete = false

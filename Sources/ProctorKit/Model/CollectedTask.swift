@@ -165,7 +165,7 @@ public struct CollectedTask: Encodable, Identifiable, Equatable {
 
     public init(record: TaskRecord, repoName: String, origin: RepoOrigin?,
                 exists: Bool, status: String,
-                diff: DiffCounts, diffTracking: DiffTracking = .counted,
+                diff: DiffCounts, diffTracking: DiffTracking,
                 ageSeconds: Int, idleSeconds: Int, now: Int) {
         id = record.id
         repo = record.repo

@@ -40,6 +40,12 @@ public struct GitScanSettings: Codable, Equatable {
     public static let thresholdRange: ClosedRange<Double> = 0.2...5.0
     public static let thresholdStep = 0.1
 
+    /// 範囲に収める。**規則はここに1つだけ置く。**
+    /// つまみを持つ側 (設定画面) も同じ答えを要るので、写しを作らせない
+    public static func clamped(threshold: Double) -> Double {
+        min(max(threshold, thresholdRange.lowerBound), thresholdRange.upperBound)
+    }
+
     public init(mode: GitScanMode = GitScanSettings.defaultMode,
                 skipHugeRepos: Bool = GitScanSettings.defaultSkipHugeRepos,
                 hugeThresholdSeconds: Double = GitScanSettings.defaultThresholdSeconds) {
@@ -47,9 +53,7 @@ public struct GitScanSettings: Codable, Equatable {
         self.skipHugeRepos = skipHugeRepos
         // 範囲の外の値は読んだ時点で丸める。設定は手で書き換えられるところにあり、
         // 0 や負の秒数を通すと、どんなリポジトリも「重い」側に落ちる
-        self.hugeThresholdSeconds = min(
-            max(hugeThresholdSeconds, GitScanSettings.thresholdRange.lowerBound),
-            GitScanSettings.thresholdRange.upperBound)
+        self.hugeThresholdSeconds = GitScanSettings.clamped(threshold: hugeThresholdSeconds)
     }
 
     /// 読めない鍵は既定に落とす。**設定が1つ壊れただけで残り全部を諦めない。**

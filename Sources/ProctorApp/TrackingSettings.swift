@@ -16,9 +16,7 @@ final class TrackingSettings: ObservableObject {
     @Published var skipHugeRepos: Bool { didSet { save() } }
     @Published var hugeThresholdSeconds: Double {
         didSet {
-            let clamped = min(max(hugeThresholdSeconds,
-                                  GitScanSettings.thresholdRange.lowerBound),
-                              GitScanSettings.thresholdRange.upperBound)
+            let clamped = GitScanSettings.clamped(threshold: hugeThresholdSeconds)
             if clamped != hugeThresholdSeconds {
                 // ここでもう一度 didSet に入るが、次はもう収まっているので止まる
                 // (Appearance のつまみと同じ形)
@@ -38,8 +36,20 @@ final class TrackingSettings: ObservableObject {
     /// 数字が残っていると、切ったのに効いていないように見える
     var onChange: (() -> Void)?
 
-    /// 保存中に didSet が跳ね返って書き戻すのを止める札。
-    /// `read()` で3つを入れ直すと、その1つ1つが save() を呼ぶ
+    /// 最後に書いた内容。**同じ値で書き直さないために持つ。**
+    /// SwiftUI のつまみは指を動かすたびに書き込んでくるので、素直に受けると
+    /// 1回の操作でファイルの入れ替えが何十回も走る
+    private var saved: GitScanSettings
+
+    /// 数え直しを知らせるのを待たせる時間。
+    ///
+    /// つまみは動かしている最中もずっと値を送ってくる。その1つ1つで数え直すと、
+    /// **git を歩かせないための設定を触っている間じゅう git が歩く**ことになる。
+    /// 手が止まってから知らせる
+    private let noticeDelay: TimeInterval = 0.4
+    private var pendingNotice: DispatchWorkItem?
+
+    /// 読み込み中。`reload()` の3回の代入がそのまま書き戻しにならないようにする
     private var loading = false
 
     init() {
@@ -47,6 +57,7 @@ final class TrackingSettings: ObservableObject {
         mode = settings.mode
         skipHugeRepos = settings.skipHugeRepos
         hugeThresholdSeconds = settings.hugeThresholdSeconds
+        saved = settings
     }
 
     /// 画面を開き直したときに、外で変えられた設定を拾い直す
@@ -58,6 +69,7 @@ final class TrackingSettings: ObservableObject {
         skipHugeRepos = settings.skipHugeRepos
         hugeThresholdSeconds = settings.hugeThresholdSeconds
         loading = false
+        saved = settings
     }
 
     private var current: GitScanSettings {
@@ -67,15 +79,28 @@ final class TrackingSettings: ObservableObject {
 
     private func save() {
         guard !loading else { return }
+        let wanted = current
+        // つまみは同じ値を何度も送ってくる。**書くことも、知らせることもしない** —
+        // 知らせたほうは git の数え直しを呼ぶので、こちらのほうが高くつく
+        guard wanted != saved else { return }
         // 他の設定を巻き込まないよう、読んでから自分の区画だけ差し替える
         var settings = SettingsStore.read()
-        settings.gitScan = current
+        settings.gitScan = wanted
         do {
             try SettingsStore.write(settings)
+            saved = wanted
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
-        onChange?()
+        scheduleNotice()
+    }
+
+    /// 手が止まってから1回だけ知らせる。動かしている間の分は捨てる
+    private func scheduleNotice() {
+        pendingNotice?.cancel()
+        let notice = DispatchWorkItem { [weak self] in self?.onChange?() }
+        pendingNotice = notice
+        DispatchQueue.main.asyncAfter(deadline: .now() + noticeDelay, execute: notice)
     }
 }

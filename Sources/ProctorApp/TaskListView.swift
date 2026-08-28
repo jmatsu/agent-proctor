@@ -512,7 +512,7 @@ private struct WorktreeRow: View {
                     // **数えていないことを空欄で表さない。** ここが空なのは
                     // 「数えて、変更が無かった」の意味で埋まっているので、
                     // 混ぜると、切ってあることが行から分からなくなる
-                    if worktree.diffTracking == .optedOut {
+                    if !worktree.diffTracking.showsCounts {
                         Text(Localized.text("app.diff.opted_out"))
                             .help(Localized.text("app.diff.opted_out.help"))
                     } else if !worktree.diff.isEmpty {
@@ -831,7 +831,7 @@ private struct TaskRow: View {
             // 数えていないなら、そう出す (worktree の行と同じ扱い)。
             // 色は付けない — 足した・消したの数字と並ぶので、
             // 色があるとそれ自体が数のように見える
-            if task.diffTracking == .optedOut {
+            if !task.diffTracking.showsCounts {
                 Text(Localized.text("app.diff.opted_out"))
                     .foregroundStyle(Palette.dim)
                     .help(Localized.text("app.diff.opted_out.help"))

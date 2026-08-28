@@ -252,6 +252,7 @@ app — call a use case and format what comes back.
 | --- | --- |
 | `~/.local/state/proctor/state.json` | The ledger. One across all repositories. Created on first use |
 | `~/.local/state/proctor/settings.json` | What you chose in Settings, for the parts the CLI honours too. Safe to delete; everything goes back to its default |
+| `~/.local/state/proctor/scan-cost.json` | How long counting changes took in each repository, so slow ones can be left out. Safe to delete; it is measured again |
 | `~/.local/state/proctor/avatars/` | Organization avatars, one per owner. Safe to delete; they are fetched again |
 
 The reasoning behind each rule is kept in the code, as a comment at the place it

@@ -15,22 +15,14 @@ public struct LedgerFile: Codable, Equatable {
     /// ここに載っているリポジトリしか worktree を数えに行かないので、
     /// ディスク全体を漁ることにはならない
     public var repos: [String: Int]
-    /// リポジトリごとに測った、差分を数える仕事の重さ (メイン worktree の絶対パス →
-    /// かかった時間)。「重いリポジトリでは数えない」を決めるのに使う。
-    ///
-    /// **設定ではなく実測なので、設定ファイルではなくここに置く。** 台帳と同じ
-    /// 「消えても測り直すだけ」の情報で、agentRateLimits や repos と同じ区画。
-    public var repoScanCost: [String: RepoScanCost]
 
     public init(version: Int = 1, tasks: [TaskRecord] = [],
                 agentRateLimits: [String: AgentRateLimits] = [:],
-                repos: [String: Int] = [:],
-                repoScanCost: [String: RepoScanCost] = [:]) {
+                repos: [String: Int] = [:]) {
         self.version = version
         self.tasks = tasks
         self.agentRateLimits = agentRateLimits
         self.repos = repos
-        self.repoScanCost = repoScanCost
     }
 
     public init(from decoder: Decoder) throws {
@@ -39,8 +31,6 @@ public struct LedgerFile: Codable, Equatable {
         tasks = try box.decodeIfPresent([TaskRecord].self, forKey: .tasks) ?? []
         agentRateLimits = try box.decodeIfPresent([String: AgentRateLimits].self, forKey: .agentRateLimits) ?? [:]
         repos = try box.decodeIfPresent([String: Int].self, forKey: .repos) ?? [:]
-        repoScanCost = try box.decodeIfPresent([String: RepoScanCost].self,
-                                               forKey: .repoScanCost) ?? [:]
     }
 }
 
@@ -48,12 +38,6 @@ public struct LedgerFile: Codable, Equatable {
 ///
 /// hooks・CLI・アプリが同時に触るので、ここが唯一の出入り口になる。
 public enum LedgerStore {
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-        return encoder
-    }()
-
     public static func read() -> LedgerFile {
         guard let data = try? Data(contentsOf: Paths.stateFile) else {
             return LedgerFile()
@@ -70,18 +54,8 @@ public enum LedgerStore {
     }
 
     public static func write(_ ledger: LedgerFile) throws {
-        try FileManager.default.createDirectory(
-            at: Paths.stateDir, withIntermediateDirectories: true)
-        let data = try encoder.encode(ledger)
-        let tmp = Paths.stateDir.appendingPathComponent("state.json.tmp")
-        try (data + Data("\n".utf8)).write(to: tmp)
-        // 置き換えは rename(2) で原子的に行う。読み手が半端な JSON を見ることはない。
-        // FileManager.replaceItemAt は置換先が無いと失敗するのでこちらを使う
-        // (台帳は初回の書き込み時にはまだ存在しない)
-        guard rename(tmp.path, Paths.stateFile.path) == 0 else {
-            try? FileManager.default.removeItem(at: tmp)
-            throw ProctorError(Localized.text("error.ledger.write_failed", Paths.stateFile.path))
-        }
+        try JSONFile.write(ledger, to: Paths.stateFile,
+                           errorKey: "error.ledger.write_failed")
     }
 
     /// 読み → 変更 → 書き を排他ロックで囲む。
@@ -144,9 +118,6 @@ public enum LedgerStore {
     /// そのたびにパスの数だけファイルの有無を確かめることになる。
     /// 実体があるかどうかは、どのみち中を見に行く側 (CollectWorktrees) が確かめる
     public static func repos() -> [String: Int] { read().repos }
-
-    /// リポジトリごとに測った、差分を数える仕事の重さ
-    public static func repoScanCost() -> [String: RepoScanCost] { read().repoScanCost }
 
     /// 台帳が最後に変わった時刻。表示側が「数え直すべきか」を判断するのに使う
     public static func lastModified() -> Date? {
