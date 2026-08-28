@@ -19,8 +19,9 @@ public enum GitScanMode: String, Codable, CaseIterable {
 
 /// 差分を数える仕事の設定。台帳とは別に `settings.json` へ置く。
 ///
-/// **CLI とアプリの両方が読む。** UserDefaults に置くとアプリからしか見えず、
-/// `proctor ls` だけ重いままになる (どちらも同じ git を起こしている)。
+/// **読むのはサイドバーだけ。** CLI は設定を見ずに必ず数える (理由は `GitScanPolicy`)。
+/// それでも UserDefaults ではなくファイルに置くのは、.app を入れ直しても残り、
+/// 手で開いて直せるようにしておくため。
 public struct GitScanSettings: Codable, Equatable {
     public var mode: GitScanMode
     /// 重いリポジトリでは数えない。**測ってから決める** (`GitScanPolicy`)

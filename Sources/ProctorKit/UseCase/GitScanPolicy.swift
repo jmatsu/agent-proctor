@@ -16,7 +16,12 @@ import Foundation
 /// 数えるためにもう一度木を歩くことになり、避けたかった仕事をそのまま払う。
 /// 実際にかかった時間なら、数えたついでに分かる。
 ///
-/// 作るのは `scoped(_:)` から。一覧を数え上げる1回につき1つ持ち回り、
+/// **この設定に従うのはサイドバーだけ。** CLI は `countsEverything()` を使って
+/// 必ず数える。`proctor ls` は人が打った1回きりの呼び出しで、重ければ待つのも
+/// やめるのも打った人が決められる。サイドバーのほうは誰も頼んでいないのに
+/// 10秒ごとに数え続けるので、そこだけ断れるようにしてある。
+///
+/// 設定に従う側が作るのは `scoped(_:)` から。一覧を数え上げる1回につき1つ持ち回り、
 /// 終わりに測った値を書き戻すところまでが1組になっている。
 public final class GitScanPolicy {
     private let settings: GitScanSettings
@@ -39,6 +44,15 @@ public final class GitScanPolicy {
         self.settings = settings
         self.costs = costs
         self.now = now
+    }
+
+    /// 設定を見ずに必ず数える。**CLI と、設定を持たない呼び出しはこれを使う。**
+    ///
+    /// 重さを測らないので書き戻す先も要らない (`flush()` する相手が無い)。
+    /// 一度きりのプロセスで測っても、次に活きる前に終わってしまう
+    public static func countsEverything() -> GitScanPolicy {
+        GitScanPolicy(settings: GitScanSettings(mode: .always, skipHugeRepos: false),
+                      costs: [:])
     }
 
     /// 数え上げ1回ぶんの間だけ使う。終わりに測った値を書き戻す。

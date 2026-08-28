@@ -5,8 +5,9 @@ import ProctorKit
 /// 差分を数えるかどうかの設定。
 ///
 /// 見た目 (`Appearance`) や通知 (`NoticeSettings`) と違って、**UserDefaults には
-/// 置かない**。同じ判断を `proctor ls` もするので、アプリの中だけで持つと
-/// CLI から見えず、片方だけ重いままになる。正本は `settings.json` (SettingsStore)。
+/// 置かない**。正本は台帳の隣の `settings.json` (SettingsStore) で、.app を
+/// 入れ直しても残り、手で開いて直せる。効くのはサイドバーだけで、
+/// `proctor ls` は設定を見ずに必ず数える (理由は GitScanPolicy)。
 ///
 /// 書き込みに失敗したら黙らない。設定は「切ったつもり」で使われるものなので、
 /// 切れていないことに気づけないのがいちばん困る。

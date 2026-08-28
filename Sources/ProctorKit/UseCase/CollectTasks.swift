@@ -20,19 +20,14 @@ public enum CollectTasks {
     ///     **一回きりで終わる CLI では毎回が「最初の1回」**になる。
     ///     `proctor ls` の表は持ち主を出さないので、既定では引かない
     ///   - policy: 差分を数えてよいかの判断。**数え上げ1回につき1つ**を配る。
-    ///     渡さなければここで用意する (CLI のように一度きりの呼び出し向け)。
-    ///     worktree の一覧と続けて数えるときは、同じものを渡せば設定も測定も
-    ///     1回で済む
+    ///     **渡さなければ必ず数える** (CLI はこちら)。人の設定に従わせたい側だけが
+    ///     `GitScanPolicy.scoped` で作って渡す。worktree の一覧と続けて数えるときは、
+    ///     同じものを渡せば設定の読み直しも測定も1回で済む
     public static func run(repo: String? = nil, allRepos: Bool = false,
                            itermOnly: Bool = false,
                            withOrigin: Bool = false,
                            policy: GitScanPolicy? = nil) -> [CollectedTask] {
-        guard let policy else {
-            return GitScanPolicy.scoped {
-                run(repo: repo, allRepos: allRepos, itermOnly: itermOnly,
-                    withOrigin: withOrigin, policy: $0)
-            }
-        }
+        let policy = policy ?? GitScanPolicy.countsEverything()
         var records = LedgerStore.tasks()
         if !allRepos, let repo {
             records = records.filter { $0.repo == repo }

@@ -20,8 +20,8 @@ public enum CollectWorktrees {
     ///   - also: 台帳が覚えていなくても見に行くリポジトリ。
     ///     いま人が見ている場所を混ぜるために使う。台帳には書かないので、
     ///     ちょっと覗いただけのリポジトリが記憶の枠を食うことはない
-    ///   - policy: 差分を数えてよいかの判断。`tasks` と同じ考え方で、
-    ///     既に用意してあるなら渡す (設定の読み直しと測定が1回で済む)
+    ///   - policy: 差分を数えてよいかの判断。**渡さなければ必ず数える**
+    ///     (理由は CollectTasks.run と同じ)
     public static func run(repo: String? = nil, allRepos: Bool = false,
                            withOrigin: Bool = false,
                            tasks: [CollectedTask]? = nil,
@@ -46,12 +46,7 @@ public enum CollectWorktrees {
                                    now: Int = Int(Date().timeIntervalSince1970),
                                    policy: GitScanPolicy? = nil)
         -> (groups: [CollectedRepoWorktrees], incomplete: Bool) {
-        guard let policy else {
-            return GitScanPolicy.scoped(now: now) {
-                runDetailed(repo: repo, allRepos: allRepos, withOrigin: withOrigin,
-                            tasks: tasks, also: also, now: now, policy: $0)
-            }
-        }
+        let policy = policy ?? GitScanPolicy.countsEverything()
         let sessions = tasks ?? CollectTasks.run(allRepos: true, policy: policy)
 
         // 覚えているリポジトリと、いま動いているセッションのリポジトリを合わせる。

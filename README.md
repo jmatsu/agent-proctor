@@ -165,7 +165,7 @@ same marks. Picking one goes to that tab, exactly as clicking a row does.
 ### Change tracking
 
 The `+12 -4 ?1` on each row is git walking the whole working tree, and in a large
-repository that walk is the expensive part of keeping the list fresh. Settings →
+repository that walk is the expensive part of keeping the sidebar fresh. Settings →
 Change tracking turns it down, three ways that stack:
 
 | Setting | What it does |
@@ -175,61 +175,20 @@ Change tracking turns it down, three ways that stack:
 | Count changes: **Never** | Never walks the tree |
 | **Skip repositories that are slow to scan** | Times the walk and leaves out the ones over the limit. Independent of the three above, so you can pair it with any of them |
 
+This applies to the sidebar alone. The sidebar counts every ten seconds without
+being asked, so it is worth being able to decline; `proctor ls` and
+`proctor worktree ls` run once because you typed them, and always count.
+
 A slow repository is worked out by measurement rather than by guessing at its
 size, so the first pass still pays for one walk — and it is measured again every
 half hour in case it got faster. Where counting is off the row says `off` rather
 than showing nothing, because an empty column already means "counted, and nothing
-changed". The setting lives in `~/.local/state/proctor/settings.json` and the CLI
-reads the same file, so `proctor ls` and `proctor worktree ls` follow it too.
+changed".
 
-One consequence worth knowing: a worktree nobody has looked inside is never
-offered as safe to remove. With counting off, `proctor worktree ls` still shows
-every worktree, its branch and whether it is merged, but the "done, safe to
-remove" verdict is withheld — proctor will not say a directory is disposable
-without having checked what is in it.
-
-<p align="center">
-  <img src="docs/images/menu-bar.png" alt="The menu bar item showing the tally, with the menu listing every session" width="382">
-</p>
-
-### Worktrees
-
-Sessions come and go; worktrees stay. When the last session in one ends, what
-remains on disk is a directory nobody is looking at any more.
-
-```bash
-proctor worktree ls            # this repository
-proctor worktree ls --all      # every repository proctor has seen
-proctor worktree ls --json     # the same facts, for an agent to read
-```
-
-```
-agent-proctor
-WORKTREE  BRANCH       STATE                 DIFF   IDLE
-work      feature      in use (2)            +1 ?1  3m
-spike     spike        nobody here           +1     2d
-merged    merged-work  done, safe to remove         6d
-```
-
-Each one comes with the sessions running in it, its uncommitted changes, whether
-its branch has been merged, and how long it has been since its last commit.
-
-In the sidebar the same list sits under its repository as one folded line —
-*worktrees with no session: 3 · 1 can go* — because a pile of abandoned
-directories must never bury the session that is waiting for you.
-
-Making a worktree and sweeping it up afterwards is the agent's job, and the
-procedure ships with proctor:
-
-```bash
-proctor skill ls          # which procedures there are
-proctor skill worktree    # print one, for an agent to follow
-```
-
-The text lives in proctor rather than in your agent's configuration, so
-updating proctor updates it everywhere at once. With no setup at all, typing
-`! proctor skill worktree` in Claude Code drops the guide straight into the
-conversation.
+One consequence worth knowing: in the sidebar, a worktree nobody has looked inside
+is never offered as safe to remove — proctor will not call a directory disposable
+without having checked what is in it. The CLI is unaffected, so
+`proctor worktree ls` still gives that verdict.
 
 ## Design
 
@@ -251,8 +210,8 @@ app — call a use case and format what comes back.
 | File | Role |
 | --- | --- |
 | `~/.local/state/proctor/state.json` | The ledger. One across all repositories. Created on first use |
-| `~/.local/state/proctor/settings.json` | What you chose in Settings, for the parts the CLI honours too. Safe to delete; everything goes back to its default |
-| `~/.local/state/proctor/scan-cost.json` | How long counting changes took in each repository, so slow ones can be left out. Safe to delete; it is measured again |
+| `~/.local/state/proctor/settings.json` | What you chose in Settings. Safe to delete; everything goes back to its default |
+| `~/.local/state/proctor/scan-cost.json` | How long counting changes took in each repository, so the sidebar can leave slow ones out. Safe to delete; it is measured again |
 | `~/.local/state/proctor/avatars/` | Organization avatars, one per owner. Safe to delete; they are fetched again |
 
 The reasoning behind each rule is kept in the code, as a comment at the place it

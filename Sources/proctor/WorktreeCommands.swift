@@ -38,7 +38,7 @@ func cmdWorktree(_ args: Args) throws -> Int32 {
                 return [worktree.name,
                         worktree.branch ?? "-",
                         Terminal.color(code, label),
-                        Terminal.diff(worktree.diff, tracking: worktree.diffTracking),
+                        Terminal.diff(worktree.diff),
                         // コミットが1つも無い worktree では経過を出さない
                         // (0 と出すと「たった今まで使っていた」に見える)
                         worktree.lastCommitAt > 0 ? Terminal.elapsed(worktree.idleSeconds) : "-"]

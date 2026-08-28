@@ -34,13 +34,9 @@ enum Terminal {
 
     /// 差分を人向けの1セルに整形する。
     ///
-    /// **数えていないときは空欄にしない。** 空欄は「数えたが変更が無かった」で
-    /// 埋まっている列なので、そこへ混ぜると、切ってあることが表から分からなくなる
-    /// (差分の無い作業場だと思って開くことになる)
-    static func diff(_ counts: DiffCounts, tracking: DiffTracking) -> String {
-        guard tracking.showsCounts else {
-            return color("2", Localized.text("cli.diff.opted_out"))
-        }
+    /// 数えない設定 (`DiffTracking.optedOut`) はここには来ない。**CLI は設定を
+    /// 見ずに必ず数える**ので、出す言葉を用意する相手がいない (理由は GitScanPolicy)
+    static func diff(_ counts: DiffCounts) -> String {
         var parts: [String] = []
         if counts.added > 0 { parts.append(color("32", "+\(counts.added)")) }
         if counts.removed > 0 { parts.append(color("31", "-\(counts.removed)")) }

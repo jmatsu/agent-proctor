@@ -22,12 +22,6 @@ proctor worktree ls --json     # 同じ内容を読み取り向けに
 （下の 2 の経路）ときは、`diffKnown`・`sessions`・`isLocked`・`isMain`・`isBare`・`isPrunable`
 を自分で確かめること。読めなかった worktree は「空」ではなく「**分からない**」。
 
-理由は `diffTracking` に入っている。`counted` なら数字は本物、`unavailable` なら
-git が答えなかった、`opted-out` ならそのリポジトリでは数えない設定になっている
-（設定 → 変更の集計）。数えていないものが `isRemovable` になることは無いので、
-放置された worktree があるはずのリポジトリで候補が空だったら、片付けるものが無いと
-決める前に `diffTracking` を見ること。数えていないなら、その場で `git status` を叩く。
-
 **毎回これを先に読むこと。** その作業の worktree が既にあるなら、作り直さずそれを使う。
 同じ仕事のディレクトリが5つ並ぶのは、たいていこれを見なかったせい。
 
