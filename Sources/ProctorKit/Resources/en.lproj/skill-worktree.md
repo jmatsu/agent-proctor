@@ -26,6 +26,13 @@ you ever judge a worktree by hand instead of by that flag — step 2 below — c
 `diffKnown`, `sessions`, `isLocked`, `isMain`, `isBare` and `isPrunable` yourself.
 An unreadable worktree is *unknown*, not *empty*.
 
+`diffTracking` says why: `counted` means the numbers are real, `unavailable` that
+git would not answer, and `opted-out` that counting is turned off for this
+repository (Settings → Change tracking). Nothing opted out is ever `isRemovable`,
+so if that list comes back empty in a repository you know has stale worktrees,
+check `diffTracking` before concluding there is nothing to clean up — run
+`git status` in the worktree yourself instead.
+
 **Read this first, every time.** If a worktree for this task already exists, use it
 instead of making a second one — that is how a repository ends up with five
 directories for the same piece of work.

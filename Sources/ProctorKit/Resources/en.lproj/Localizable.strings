@@ -179,3 +179,24 @@
 "common.version.unknown" = "development build";
 /* 版が分からないとき。"Version %@" に差すと文にならないので、文ごと持つ */
 "app.settings.version.development" = "Development build";
+
+/* 設定ファイルを書けなかったとき。%@ はその場所 */
+"error.settings.write_failed" = "Cannot write the settings: %@";
+
+/* DIFF の列。数えない設定になっているとき。空欄は「変更なし」で埋まっているので、
+   そこに混ぜず、切ってあることが表から読めるようにする */
+"cli.diff.opted_out" = "off";
+
+/* サイドバーの行。CLI の DIFF 列と同じことを言う */
+"app.diff.opted_out" = "off";
+"app.diff.opted_out.help" = "Uncommitted changes are not being counted here. Settings → Change tracking.";
+
+/* 差分を数えるかどうかの節 */
+"app.settings.tracking_section" = "Change tracking";
+"app.settings.tracking.mode" = "Count changes";
+"app.settings.tracking.mode.always" = "Always";
+"app.settings.tracking.mode.not_running" = "Not while working";
+"app.settings.tracking.mode.never" = "Never";
+"app.settings.tracking.skip_huge" = "Skip repositories that are slow to scan";
+"app.settings.tracking.threshold" = "Call it slow above";
+"app.settings.tracking_footer" = "The +/-/? counts come from git walking the whole working tree, which is what costs time in a large repository. Turn it down and those counts stop appearing — in the sidebar, in “proctor ls” and in “proctor worktree ls” alike.\n“Not while working” keeps the counts for sessions that have stopped for you, and drops them only while the agent is running — which is when the files move most.\n“Skip repositories that are slow to scan” measures how long the walk actually takes and leaves out the ones over the limit; a slow repository is measured again every half hour in case it got faster. Worktrees in a repository that is not being counted are never offered as safe to remove, because nothing has looked inside them.";

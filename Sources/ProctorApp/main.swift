@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var focus: FocusWatcher!
     private var settings: SettingsWindow!
     private var notices: NoticeSettings!
+    private var tracking: TrackingSettings!
     private var notifier: Notifier!
     private var noticeWatcher: NoticeWatcher!
 
@@ -69,8 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !notices.wanted.isEmpty { notifier.requestAuthorizationIfNeeded() }
         noticeWatcher = NoticeWatcher(store: store, settings: notices, notifier: notifier)
 
+        tracking = TrackingSettings()
+        // 切った・入れた瞬間に映す。次の周期を待たせると、効いていないように見える
+        tracking.onChange = { [weak self] in self?.store.trackingChanged() }
+
         settings = SettingsWindow(appearance: appearance, notices: notices,
-                                  notifier: notifier)
+                                  tracking: tracking, notifier: notifier)
 
         menuBar = MenuBarController(store: store)
         menuBar.onToggleSidebar = { [weak self] in self?.sidebar.toggle() }

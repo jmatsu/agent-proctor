@@ -68,6 +68,12 @@ public struct CollectedTask: Encodable, Identifiable, Equatable {
     public var origin: RepoOrigin?
     public var exists: Bool
     public var diff: DiffCounts
+    /// その差分をどう扱ったか。数えなかったときは `diff` に意味が無い。
+    ///
+    /// **数字を出すかどうかの門番はここ。** 0 を「変更なし」として出すのと、
+    /// 数えていないことを黙って 0 で埋めるのとは別のことで、
+    /// 後者を混ぜると、切ってあるのに「何も書いていない」ように見える
+    public var diffTracking: DiffTracking
     public var ageSeconds: Int
     /// 最後に状態が動いてからの時間。実行中のまま長いと、
     /// 考え込んでいるのか止まっているのかの手がかりになる
@@ -159,7 +165,8 @@ public struct CollectedTask: Encodable, Identifiable, Equatable {
 
     public init(record: TaskRecord, repoName: String, origin: RepoOrigin?,
                 exists: Bool, status: String,
-                diff: DiffCounts, ageSeconds: Int, idleSeconds: Int, now: Int) {
+                diff: DiffCounts, diffTracking: DiffTracking = .counted,
+                ageSeconds: Int, idleSeconds: Int, now: Int) {
         id = record.id
         repo = record.repo
         branch = record.branch
@@ -195,6 +202,7 @@ public struct CollectedTask: Encodable, Identifiable, Equatable {
         self.origin = origin
         self.exists = exists
         self.diff = diff
+        self.diffTracking = diffTracking
         self.ageSeconds = ageSeconds
         self.idleSeconds = idleSeconds
     }

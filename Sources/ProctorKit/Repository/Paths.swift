@@ -16,6 +16,10 @@ public enum Paths {
     }()
 
     public static var stateFile: URL { stateDir.appendingPathComponent("state.json") }
+
+    /// 人が決めた設定。**台帳とは別のファイル**にしてある (理由は SettingsStore)
+    public static var settingsFile: URL { stateDir.appendingPathComponent("settings.json") }
+
     public static var lockFile: URL { stateDir.appendingPathComponent("state.lock") }
     public static var logsDir: URL { stateDir.appendingPathComponent("logs") }
 

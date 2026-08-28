@@ -13,6 +13,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var appearance: Appearance
     @ObservedObject var notices: NoticeSettings
+    @ObservedObject var tracking: TrackingSettings
     let notifier: Notifier
 
     @State private var launchAtLogin = LoginItem.isEnabled
@@ -51,6 +52,14 @@ struct SettingsView: View {
         .frame(width: 540)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    /// 重いと見なす境目のつまみが動く範囲。
+    /// 設定は秒 (Double) で持っているので、つまみが使う CGFloat に橋渡しする
+    private static let thresholdRange: ClosedRange<CGFloat> = {
+        let low = CGFloat(GitScanSettings.thresholdRange.lowerBound)
+        let high = CGFloat(GitScanSettings.thresholdRange.upperBound)
+        return low...high
+    }()
 
     private var form: some View {
         Form {
@@ -139,6 +148,54 @@ struct SettingsView: View {
                 Text(Localized.text("app.settings.sidebar_footer"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                LabeledContent(Localized.text("app.settings.tracking.mode")) {
+                    Picker("", selection: $tracking.mode) {
+                        Text(Localized.text("app.settings.tracking.mode.always"))
+                            .tag(GitScanMode.always)
+                        Text(Localized.text("app.settings.tracking.mode.not_running"))
+                            .tag(GitScanMode.notWhileRunning)
+                        Text(Localized.text("app.settings.tracking.mode.never"))
+                            .tag(GitScanMode.never)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 320)
+                }
+                // **「数えない」と重ねて選べるままにしておく。** 重ねたところで
+                // 効きはしないが、止められると、戻したときにどう設定してあったかが
+                // 分からなくなる (切っている間に選択が消える)
+                Toggle(Localized.text("app.settings.tracking.skip_huge"),
+                       isOn: $tracking.skipHugeRepos)
+                slider(title: Localized.text("app.settings.tracking.threshold"),
+                       value: Binding(
+                           get: { CGFloat(tracking.hugeThresholdSeconds) },
+                           set: { tracking.hugeThresholdSeconds = Double($0) }
+                       ),
+                       range: SettingsView.thresholdRange,
+                       step: CGFloat(GitScanSettings.thresholdStep),
+                       // 秒は 1.5 のような値を取るので、桁を落とさずに出す
+                       format: { String(format: "%.1fs", Double($0)) },
+                       isDefault: abs(tracking.hugeThresholdSeconds
+                                      - GitScanSettings.defaultThresholdSeconds) < 0.005,
+                       reset: { tracking.hugeThresholdSeconds
+                           = GitScanSettings.defaultThresholdSeconds })
+                    // 境目は「重いものを外す」ときにしか使わない
+                    .disabled(!tracking.skipHugeRepos)
+                if let error = tracking.error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                Text(Localized.text("app.settings.tracking_section"))
+            } footer: {
+                Text(Localized.text("app.settings.tracking_footer"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
@@ -235,6 +292,8 @@ struct SettingsView: View {
             // gh にログインし直したあと、開き直せば選べるようになってほしい
             appearance.refreshOrganizationAvailability()
             refreshNotifyPermission()
+            // 設定ファイルは CLI からも書き換えられる。開いた時点のものを出す
+            tracking.reload()
         }
         // 何か1つでも入れた直後に許可を尋ねる。**設定を閉じて何かが終わるまで
         // 何も起きないのでは遅い** — 入れたのに効かなかったように見える。
@@ -262,6 +321,7 @@ struct SettingsView: View {
             // 案内どおりにやったのに効かなかったように見える。
             // Kit 側は「使えない」を60秒しか持ち越さないので、ここで聞き直せば拾える
             appearance.refreshOrganizationAvailability()
+            tracking.reload()
         }
     }
 
@@ -339,6 +399,7 @@ struct SettingsView: View {
     private func slider(title: String, value: Binding<CGFloat>,
                         range: ClosedRange<CGFloat>, step: CGFloat,
                         unit: String = "pt",
+                        format: ((CGFloat) -> String)? = nil,
                         isDefault: Bool, reset: @escaping () -> Void) -> some View {
         LabeledContent(title) {
             HStack(spacing: 12) {
@@ -350,7 +411,7 @@ struct SettingsView: View {
                     get: { value.wrappedValue },
                     set: { value.wrappedValue = (($0 / step).rounded() * step) }
                 ), in: range)
-                Text("\(Int(value.wrappedValue))\(unit)")
+                Text(format?(value.wrappedValue) ?? "\(Int(value.wrappedValue))\(unit)")
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.secondary)
                     // 数字の桁で幅が動くと、つまみまで揺れて掴みにくい

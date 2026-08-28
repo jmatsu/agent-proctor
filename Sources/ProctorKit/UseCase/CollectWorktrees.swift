@@ -70,6 +70,10 @@ public enum CollectWorktrees {
             return a != b ? a > b : $0 < $1
         }
 
+        // 設定は1回ぶんで揃える (理由は CollectTasks.run と同じ)
+        let policy = GitScanPolicy.load(now: now)
+        defer { policy.flush() }
+
         var groups: [CollectedRepoWorktrees] = []
         var incomplete = false
         for path in ordered {
@@ -77,7 +81,8 @@ public enum CollectWorktrees {
                 continue  // 場所ごと消えている。これは確かな答えなので黙って外す
             }
             guard let group = collect(repo: path, sessions: sessions,
-                                      withOrigin: withOrigin, now: now) else {
+                                      withOrigin: withOrigin, now: now,
+                                      policy: policy) else {
                 // 実体はあるのに git が答えない。**「無い」ではなく「分からない」**
                 incomplete = true
                 continue
@@ -93,7 +98,8 @@ public enum CollectWorktrees {
     /// 生きているリポジトリなら本体が必ず1件は出るので、空で返るのは
     /// 問い合わせに失敗したときだけ。呼ぶ側はそれを分からないものとして扱う。
     static func collect(repo: String, sessions: [CollectedTask],
-                        withOrigin: Bool, now: Int) -> CollectedRepoWorktrees? {
+                        withOrigin: Bool, now: Int,
+                        policy: GitScanPolicy) -> CollectedRepoWorktrees? {
         let entries = GitClient.worktrees(repo)
         guard !entries.isEmpty else { return nil }
 
@@ -108,11 +114,18 @@ public enum CollectWorktrees {
         let collected = entries.enumerated().map { index, entry in
             let isMain = index == 0  // git は本体を先頭に出す
             let exists = FileManager.default.fileExists(atPath: entry.path)
-            let here = sessions.filter { $0.worktree == entry.path }.map(\.id)
+            let living = sessions.filter { $0.worktree == entry.path }
+            let here = living.map(\.id)
             // 中身を見られる場所だけ数える。ベアリポジトリには作業ツリーが無く、
             // 実体を失っている場所は開くことすらできない
             let countable = exists && !entry.isBare
-            let counted = countable ? diff(at: entry.path) : nil
+            let counted = countable
+                ? diff(at: entry.path, repo: repo, policy: policy,
+                       // **その場所で動いているセッションだけを見る。** リポジトリに
+                       // 1つでも動いているものがあれば全部止める、にはしない。
+                       // 隣の worktree が働いているせいで、自分の差分が消える
+                       agentRunning: living.contains { $0.status == TaskStatus.running })
+                : (diff: DiffCounts(), tracking: DiffTracking.unavailable)
             return CollectedWorktree(
                 path: entry.path,
                 name: URL(fileURLWithPath: entry.path).lastPathComponent,
@@ -120,8 +133,8 @@ public enum CollectWorktrees {
                 branch: entry.branch,
                 isMain: isMain,
                 sessions: here,
-                diff: counted ?? DiffCounts(),
-                diffKnown: counted != nil,
+                diff: counted.diff,
+                diffTracking: counted.tracking,
                 merged: isMerged(entry: entry, isMain: isMain,
                                  merged: merged, baseName: baseName),
                 lastCommitAt: countable ? GitClient.lastCommitAt(entry.path) : 0,
@@ -169,12 +182,19 @@ public enum CollectWorktrees {
     /// その場所の未コミットの変更。数え方は CollectTasks.diff と同じ
     /// (見たいのは「まだ手元にしかない仕事」なので HEAD からの差分)。
     ///
-    /// **どちらか一方でも聞けなかったら nil。** 半端に数えた値を返すと、
-    /// 片方が空だっただけの場所が「変更なし」として片付けの候補に並ぶ
-    static func diff(at worktree: String) -> DiffCounts? {
-        guard let lines = GitClient.changedLines(worktree, since: "HEAD"),
-              let untracked = GitClient.untrackedFiles(worktree) else { return nil }
-        return DiffCounts(added: lines.added, removed: lines.removed,
-                          untracked: untracked.count)
+    /// **どちらか一方でも聞けなかったら数えられなかったことにする。** 半端に数えた値を
+    /// 返すと、片方が空だっただけの場所が「変更なし」として片付けの候補に並ぶ。
+    ///
+    /// 数えるかどうかは `policy` が決める。**数えなかった場所は片付けの候補に
+    /// 挙がらなくなる** (isRemovable は数え切れたことを求めている)。
+    /// 中身を確かめずに「消してよい」と言うわけにはいかないので、これでよい
+    static func diff(at worktree: String, repo: String, policy: GitScanPolicy,
+                     agentRunning: Bool) -> (diff: DiffCounts, tracking: DiffTracking) {
+        policy.count(repo: repo, agentRunning: agentRunning) {
+            guard let lines = GitClient.changedLines(worktree, since: "HEAD"),
+                  let untracked = GitClient.untrackedFiles(worktree) else { return nil }
+            return DiffCounts(added: lines.added, removed: lines.removed,
+                              untracked: untracked.count)
+        }
     }
 }

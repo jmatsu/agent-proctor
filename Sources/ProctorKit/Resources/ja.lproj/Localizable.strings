@@ -179,3 +179,24 @@
 "common.version.unknown" = "開発ビルド";
 /* 版が分からないとき。"バージョン %@" に差すと文にならないので、文ごと持つ */
 "app.settings.version.development" = "開発ビルド";
+
+/* 設定ファイルを書けなかったとき。%@ はその場所 */
+"error.settings.write_failed" = "設定を書き込めません: %@";
+
+/* DIFF の列。数えない設定になっているとき。空欄は「変更なし」で埋まっているので、
+   そこに混ぜず、切ってあることが表から読めるようにする */
+"cli.diff.opted_out" = "無効";
+
+/* サイドバーの行。CLI の DIFF 列と同じことを言う */
+"app.diff.opted_out" = "無効";
+"app.diff.opted_out.help" = "ここでは未コミットの変更を数えていません。設定 → 変更の集計";
+
+/* 差分を数えるかどうかの節 */
+"app.settings.tracking_section" = "変更の集計";
+"app.settings.tracking.mode" = "変更を数える";
+"app.settings.tracking.mode.always" = "常に";
+"app.settings.tracking.mode.not_running" = "作業中は数えない";
+"app.settings.tracking.mode.never" = "数えない";
+"app.settings.tracking.skip_huge" = "走査の重いリポジトリでは数えない";
+"app.settings.tracking.threshold" = "重いと見なす境目";
+"app.settings.tracking_footer" = "+/-/? の数は git が作業ツリーをまるごと歩いて数えたもので、大きなリポジトリではここが重くなります。切ると、サイドバーでも「proctor ls」でも「proctor worktree ls」でも数が出なくなります。\n「作業中は数えない」は、手が止まっているセッション（確認待ち・完了）では今までどおり数え、エージェントが動いている間だけ数えません。ファイルがいちばん動くのはそこです。\n「走査の重いリポジトリでは数えない」は、実際に歩くのにかかった時間を測って、境目を超えたものを外します。重いと判断したリポジトリも30分ごとに測り直すので、軽くなれば戻ります。数えていないリポジトリの worktree は「消してよい」とは出しません。中を見ていないためです。";

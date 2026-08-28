@@ -26,7 +26,8 @@ func cmdLs(_ args: Args) throws -> Int32 {
         rows: tasks.map { task in
             let (label, code) = Terminal.style(task.displayStatus)
             return [task.id, Terminal.color(code, label), task.branch,
-                    Terminal.diff(task.diff), Terminal.age(task.createdAt)]
+                    Terminal.diff(task.diff, tracking: task.diffTracking),
+                    Terminal.age(task.createdAt)]
         },
         // 走っているサブエージェントはその行の下にぶら下げる。
         // 列に入れると数しか置けず、何をさせているかが出せない

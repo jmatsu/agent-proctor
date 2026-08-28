@@ -31,8 +31,16 @@ public enum CollectTasks {
         }
 
         let now = Int(Date().timeIntervalSince1970)
-        return ordered(records).map { record in
+        // 数えてよいかの判断は1回ぶんで揃える。**行ごとに設定を読み直さない** —
+        // 数え上げの途中で設定が変われば、上下の行で違う扱いになる
+        let policy = GitScanPolicy.load(now: now)
+        let collected = ordered(records).map { record in
             let exists = FileManager.default.fileExists(atPath: record.worktree)
+            let counted = exists
+                ? diff(for: record, policy: policy)
+                // 場所が無いものは「数えなかった」ではなく「数えるものが無い」。
+                // 設定とは関係が無いので counted のまま 0 を出す
+                : (diff: DiffCounts(), tracking: DiffTracking.counted)
             return CollectedTask(
                 record: record,
                 repoName: URL(fileURLWithPath: record.repo).lastPathComponent,
@@ -40,11 +48,14 @@ public enum CollectTasks {
                 exists: exists,
                 // 動いていた場所を手で消された場合。台帳には残っているので消失として見せる
                 status: exists ? record.status : TaskStatus.missing,
-                diff: exists ? diff(for: record) : DiffCounts(),
+                diff: counted.diff,
+                diffTracking: counted.tracking,
                 ageSeconds: max(0, now - record.createdAt),
                 idleSeconds: max(0, now - record.updatedAt),
                 now: now)
         }
+        policy.flush()
+        return collected
     }
 
     /// 台帳から来る値だけを差し替える。**git を起動しない**。
@@ -79,6 +90,10 @@ public enum CollectTasks {
                 exists: old.exists,
                 status: old.exists ? record.status : TaskStatus.missing,
                 diff: old.diff,
+                // 数え直していないので、扱いも前回のまま持ち越す。
+                // **ここで counted に戻さない** — 数えていないものが
+                // 「数えた結果 0 だった」として出てしまう
+                diffTracking: old.diffTracking,
                 ageSeconds: max(0, now - record.createdAt),
                 idleSeconds: max(0, now - record.updatedAt),
                 now: now)
@@ -106,15 +121,26 @@ public enum CollectTasks {
     /// 新規ファイルは git diff に出ないため untracked として別に数える。
     /// エージェントの成果はファイル追加であることが多く、ここが漏れると
     /// 「何もしていない」ように見えてしまう。
-    public static func diff(for record: TaskRecord) -> DiffCounts {
-        // 聞けなかったときは 0 のまま出す。**ここは行に添える数字**で、
-        // 消してよいかの判断には使わない (それは CollectWorktrees の仕事で、
-        // あちらは「数え切れたか」を持ち回している)
-        let lines = GitClient.changedLines(record.worktree, since: "HEAD")
-        return DiffCounts(
-            added: lines?.added ?? 0,
-            removed: lines?.removed ?? 0,
-            untracked: GitClient.untrackedFiles(record.worktree)?.count ?? 0)
+    ///
+    /// 数えるかどうかは `policy` が決める (大きなリポジトリでは、この2回の
+    /// git が木をまるごと歩く)。渡さなければ設定を読んで自分で組み立てる
+    public static func diff(for record: TaskRecord, policy: GitScanPolicy? = nil)
+        -> (diff: DiffCounts, tracking: DiffTracking) {
+        let policy = policy ?? GitScanPolicy.load()
+        return policy.count(repo: record.repo,
+                            agentRunning: record.status == TaskStatus.running) {
+            // **片方が聞けただけなら、それを出す。ここは行に添える数字**で、
+            // 消してよいかの判断には使わない (それは CollectWorktrees の仕事で、
+            // あちらは両方揃わなければ「分からない」として扱う)
+            let lines = GitClient.changedLines(record.worktree, since: "HEAD")
+            let untracked = GitClient.untrackedFiles(record.worktree)
+            // どちらも答えないのは、その場所が読めないとき。0 を出すと
+            // 「変更なし」に見えるので、数えられなかったこととして返す
+            guard lines != nil || untracked != nil else { return nil }
+            return DiffCounts(added: lines?.added ?? 0,
+                              removed: lines?.removed ?? 0,
+                              untracked: untracked?.count ?? 0)
+        }
     }
 
     /// まだ人が見ていないもの。**サイドバーの最上部に新着として出す分**。

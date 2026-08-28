@@ -15,14 +15,22 @@ public struct LedgerFile: Codable, Equatable {
     /// ここに載っているリポジトリしか worktree を数えに行かないので、
     /// ディスク全体を漁ることにはならない
     public var repos: [String: Int]
+    /// リポジトリごとに測った、差分を数える仕事の重さ (メイン worktree の絶対パス →
+    /// かかった時間)。「重いリポジトリでは数えない」を決めるのに使う。
+    ///
+    /// **設定ではなく実測なので、設定ファイルではなくここに置く。** 台帳と同じ
+    /// 「消えても測り直すだけ」の情報で、agentRateLimits や repos と同じ区画。
+    public var repoScanCost: [String: RepoScanCost]
 
     public init(version: Int = 1, tasks: [TaskRecord] = [],
                 agentRateLimits: [String: AgentRateLimits] = [:],
-                repos: [String: Int] = [:]) {
+                repos: [String: Int] = [:],
+                repoScanCost: [String: RepoScanCost] = [:]) {
         self.version = version
         self.tasks = tasks
         self.agentRateLimits = agentRateLimits
         self.repos = repos
+        self.repoScanCost = repoScanCost
     }
 
     public init(from decoder: Decoder) throws {
@@ -31,6 +39,8 @@ public struct LedgerFile: Codable, Equatable {
         tasks = try box.decodeIfPresent([TaskRecord].self, forKey: .tasks) ?? []
         agentRateLimits = try box.decodeIfPresent([String: AgentRateLimits].self, forKey: .agentRateLimits) ?? [:]
         repos = try box.decodeIfPresent([String: Int].self, forKey: .repos) ?? [:]
+        repoScanCost = try box.decodeIfPresent([String: RepoScanCost].self,
+                                               forKey: .repoScanCost) ?? [:]
     }
 }
 
@@ -134,6 +144,9 @@ public enum LedgerStore {
     /// そのたびにパスの数だけファイルの有無を確かめることになる。
     /// 実体があるかどうかは、どのみち中を見に行く側 (CollectWorktrees) が確かめる
     public static func repos() -> [String: Int] { read().repos }
+
+    /// リポジトリごとに測った、差分を数える仕事の重さ
+    public static func repoScanCost() -> [String: RepoScanCost] { read().repoScanCost }
 
     /// 台帳が最後に変わった時刻。表示側が「数え直すべきか」を判断するのに使う
     public static func lastModified() -> Date? {

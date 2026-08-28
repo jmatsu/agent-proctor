@@ -13,11 +13,14 @@ final class SettingsWindow {
     private var window: NSWindow?
     private let appearance: Appearance
     private let notices: NoticeSettings
+    private let tracking: TrackingSettings
     private let notifier: Notifier
 
-    init(appearance: Appearance, notices: NoticeSettings, notifier: Notifier) {
+    init(appearance: Appearance, notices: NoticeSettings,
+         tracking: TrackingSettings, notifier: Notifier) {
         self.appearance = appearance
         self.notices = notices
+        self.tracking = tracking
         self.notifier = notifier
     }
 
@@ -34,7 +37,7 @@ final class SettingsWindow {
     private func make() -> NSWindow {
         let hosting = NSHostingController(
             rootView: SettingsView(appearance: appearance, notices: notices,
-                                   notifier: notifier))
+                                   tracking: tracking, notifier: notifier))
         let window = NSWindow(contentViewController: hosting)
         window.title = Localized.text("app.settings.window_title")
         window.styleMask = [.titled, .closable]

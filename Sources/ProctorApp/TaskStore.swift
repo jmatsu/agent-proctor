@@ -210,6 +210,17 @@ final class TaskStore: ObservableObject {
         if collecting { recount() }
     }
 
+    /// 差分を数える設定が変わったときに呼ぶ。
+    ///
+    /// 台帳は動いていないので、いつもの合図 (更新時刻) では気づけない。
+    /// **worktree のほうの間隔も捨てる** — あちらは60秒に1回なので、
+    /// 待たせると、切ったのに数字が残ったままの時間ができる
+    func trackingChanged() {
+        lastWorktreeCount = .distantPast
+        countedPlaces = []
+        if collecting { recount() }
+    }
+
     /// 台帳が外から変わったかもしれないときに呼ぶ (自分で書き換えた直後など)。
     func refreshNow() {
         reloadRecords()

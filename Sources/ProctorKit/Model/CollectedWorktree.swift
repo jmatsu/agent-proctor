@@ -22,12 +22,17 @@ public struct CollectedWorktree: Encodable, Identifiable, Equatable {
     /// ここで動いているセッションのID。空なら誰も使っていない
     public var sessions: [String]
     public var diff: DiffCounts
-    /// 差分を最後まで数え切れたか。
+    /// その差分をどう扱ったか。
     ///
     /// **数えられなかったことを「変更なし」と混ぜない。** 読めない worktree や
     /// 壊れた index でも git は静かに空を返すので、そのまま受けると
-    /// 「何も残っていない = 消してよい」に化ける
-    public var diffKnown: Bool
+    /// 「何も残っていない = 消してよい」に化ける。
+    /// 設定で数えないようにしてあるときも同じで、あちらは事故ではないという
+    /// 違いがあるだけ (`DiffTracking`)
+    public var diffTracking: DiffTracking
+    /// 差分を最後まで数え切れたか。**判断に使ってよいのはこれが true のときだけ。**
+    /// 読む相手 (skill) が長く見てきた名前なので、語彙を増やしたあとも残す
+    public var diffKnown: Bool { diffTracking.isKnown }
     /// 取り込み先のブランチに入っているか。
     /// squash merge では false のままになる (歴史が繋がらないため)
     public var merged: Bool
@@ -55,7 +60,8 @@ public struct CollectedWorktree: Encodable, Identifiable, Equatable {
     }
 
     public init(path: String, name: String, repo: String, branch: String?,
-                isMain: Bool, sessions: [String], diff: DiffCounts, diffKnown: Bool,
+                isMain: Bool, sessions: [String], diff: DiffCounts,
+                diffTracking: DiffTracking,
                 merged: Bool, lastCommitAt: Int, idleSeconds: Int,
                 isLocked: Bool, isPrunable: Bool, isBare: Bool) {
         self.path = path
@@ -65,7 +71,7 @@ public struct CollectedWorktree: Encodable, Identifiable, Equatable {
         self.isMain = isMain
         self.sessions = sessions
         self.diff = diff
-        self.diffKnown = diffKnown
+        self.diffTracking = diffTracking
         self.merged = merged
         self.lastCommitAt = lastCommitAt
         self.idleSeconds = idleSeconds
@@ -77,8 +83,8 @@ public struct CollectedWorktree: Encodable, Identifiable, Equatable {
     /// JSON に出す鍵。読む相手 (skill) が判断に使うので、
     /// 計算で出る isRemovable もここに載せる
     enum CodingKeys: String, CodingKey {
-        case path, name, repo, branch, isMain, sessions, diff, diffKnown, merged
-        case lastCommitAt, idleSeconds, isLocked, isPrunable, isBare, isRemovable
+        case path, name, repo, branch, isMain, sessions, diff, diffKnown, diffTracking
+        case merged, lastCommitAt, idleSeconds, isLocked, isPrunable, isBare, isRemovable
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -91,6 +97,7 @@ public struct CollectedWorktree: Encodable, Identifiable, Equatable {
         try box.encode(sessions, forKey: .sessions)
         try box.encode(diff, forKey: .diff)
         try box.encode(diffKnown, forKey: .diffKnown)
+        try box.encode(diffTracking, forKey: .diffTracking)
         try box.encode(merged, forKey: .merged)
         try box.encode(lastCommitAt, forKey: .lastCommitAt)
         try box.encode(idleSeconds, forKey: .idleSeconds)

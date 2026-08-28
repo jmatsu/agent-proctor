@@ -162,6 +162,32 @@ and signed in, the sidebar groups by repository alone.
 The menu bar carries the same tally, and its menu lists every session with the
 same marks. Picking one goes to that tab, exactly as clicking a row does.
 
+### Change tracking
+
+The `+12 -4 ?1` on each row is git walking the whole working tree, and in a large
+repository that walk is the expensive part of keeping the list fresh. Settings →
+Change tracking turns it down, three ways that stack:
+
+| Setting | What it does |
+| --- | --- |
+| Count changes: **Always** | Today's behaviour |
+| Count changes: **Not while working** | Skips the walk while an agent is running, and counts again the moment it stops for you — which is when you want the number |
+| Count changes: **Never** | Never walks the tree |
+| **Skip repositories that are slow to scan** | Times the walk and leaves out the ones over the limit. Independent of the three above, so you can pair it with any of them |
+
+A slow repository is worked out by measurement rather than by guessing at its
+size, so the first pass still pays for one walk — and it is measured again every
+half hour in case it got faster. Where counting is off the row says `off` rather
+than showing nothing, because an empty column already means "counted, and nothing
+changed". The setting lives in `~/.local/state/proctor/settings.json` and the CLI
+reads the same file, so `proctor ls` and `proctor worktree ls` follow it too.
+
+One consequence worth knowing: a worktree nobody has looked inside is never
+offered as safe to remove. With counting off, `proctor worktree ls` still shows
+every worktree, its branch and whether it is merged, but the "done, safe to
+remove" verdict is withheld — proctor will not say a directory is disposable
+without having checked what is in it.
+
 <p align="center">
   <img src="docs/images/menu-bar.png" alt="The menu bar item showing the tally, with the menu listing every session" width="382">
 </p>
@@ -225,6 +251,7 @@ app — call a use case and format what comes back.
 | File | Role |
 | --- | --- |
 | `~/.local/state/proctor/state.json` | The ledger. One across all repositories. Created on first use |
+| `~/.local/state/proctor/settings.json` | What you chose in Settings, for the parts the CLI honours too. Safe to delete; everything goes back to its default |
 | `~/.local/state/proctor/avatars/` | Organization avatars, one per owner. Safe to delete; they are fetched again |
 
 The reasoning behind each rule is kept in the code, as a comment at the place it
