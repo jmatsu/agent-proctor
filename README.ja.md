@@ -153,6 +153,48 @@ proctor --version       # 版を表示する
 メニューバーにも同じ内訳が出ていて、メニューを開くと同じ記号でセッションが並びます。
 選べば行をクリックしたときと同じようにそのタブへ行きます。
 
+<p align="center">
+  <img src="docs/images/menu-bar.png" alt="メニューバーの内訳表示と、セッションが並んだメニュー" width="382">
+</p>
+
+### worktree
+
+セッションは去りますが、worktree は残ります。最後のセッションが終わると行は一覧から
+消え、ディスクには誰も見ていないディレクトリだけが残ります。
+
+```bash
+proctor worktree ls            # いまのリポジトリ
+proctor worktree ls --all      # proctor が見たことのある全リポジトリ
+proctor worktree ls --json     # 同じ内容をエージェント向けに
+```
+
+```
+agent-proctor
+WORKTREE  BRANCH       STATE                     DIFF   IDLE
+work      feature      使用中 (2)                +1 ?1  3m
+spike     spike        誰もいない                +1     2d
+merged    merged-work  終わっている・消してよい         6d
+```
+
+1件ごとに、そこで動いているセッション・未コミットの変更・ブランチが取り込み済みか・
+最後のコミットからどれだけ経ったかが並びます。
+
+サイドバーでは、これがリポジトリの下に畳んだ1行として出ます
+（*セッションがない worktree: 3 · 1 片付けられる*）。放置されたディレクトリの山で、
+待たせているセッションを埋めてはいけないからです。
+
+worktree を作るのも、終わったものを片付けるのもエージェントの仕事です。
+その手順は proctor が同梱しています。
+
+```bash
+proctor skill ls          # どんな手順があるか
+proctor skill worktree    # 1つ出す（エージェントが読んで従う）
+```
+
+本文をエージェントの設定に置かず proctor が持っているので、proctor を新しくすれば
+手引きも一斉に新しくなります。何も設定しなくても、Claude Code なら会話に
+`! proctor skill worktree` と打てばその場で本文が入ります。
+
 ### 変更の集計
 
 行に出ている `+12 -4 ?1` は、git が作業ツリーをまるごと歩いて数えたものです。

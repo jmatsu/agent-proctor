@@ -162,6 +162,49 @@ and signed in, the sidebar groups by repository alone.
 The menu bar carries the same tally, and its menu lists every session with the
 same marks. Picking one goes to that tab, exactly as clicking a row does.
 
+<p align="center">
+  <img src="docs/images/menu-bar.png" alt="The menu bar item showing the tally, with the menu listing every session" width="382">
+</p>
+
+### Worktrees
+
+Sessions come and go; worktrees stay. When the last session in one ends, what
+remains on disk is a directory nobody is looking at any more.
+
+```bash
+proctor worktree ls            # this repository
+proctor worktree ls --all      # every repository proctor has seen
+proctor worktree ls --json     # the same facts, for an agent to read
+```
+
+```
+agent-proctor
+WORKTREE  BRANCH       STATE                 DIFF   IDLE
+work      feature      in use (2)            +1 ?1  3m
+spike     spike        nobody here           +1     2d
+merged    merged-work  done, safe to remove         6d
+```
+
+Each one comes with the sessions running in it, its uncommitted changes, whether
+its branch has been merged, and how long it has been since its last commit.
+
+In the sidebar the same list sits under its repository as one folded line —
+*worktrees with no session: 3 · 1 can go* — because a pile of abandoned
+directories must never bury the session that is waiting for you.
+
+Making a worktree and sweeping it up afterwards is the agent's job, and the
+procedure ships with proctor:
+
+```bash
+proctor skill ls          # which procedures there are
+proctor skill worktree    # print one, for an agent to follow
+```
+
+The text lives in proctor rather than in your agent's configuration, so
+updating proctor updates it everywhere at once. With no setup at all, typing
+`! proctor skill worktree` in Claude Code drops the guide straight into the
+conversation.
+
 ### Change tracking
 
 The `+12 -4 ?1` on each row is git walking the whole working tree, and in a large
